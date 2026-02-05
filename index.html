@@ -1,0 +1,127 @@
+<html>
+
+<head>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div id="wrapper">
+        <!-- headers -->
+        <h1>WebSockets Echo Demo</h1>
+        <button type="submit" id="open_ws">Open WS</button>
+        <div id="status">Status: Not connected</div>
+        <!-- message table -->
+        <ul id="table"></ul>
+        <!-- form -->
+        <form id="form">
+            <textarea id="message" placeholder="Write your message here..." required></textarea>
+            <button type="submit">Send Message</button>
+            <button id="close_ws">Close Connection</button>
+        </form>
+    </div>
+    <script>
+        // buttons
+        let open_ws_btn = document.getElementById("open_ws");
+        let close_ws_btn = document.getElementById("close_ws");
+        // form
+        let form = document.getElementById("form");
+        // other msg related items
+        let socketStatus = document.getElementById("status");
+        let table = document.getElementById("table");
+        let message = document.getElementById("message");
+
+        // WS Server
+        open_ws_btn.addEventListener("click", () => {
+            // button styling, when it is clicked disabled its use
+            open_ws_btn.disabled = true;
+            open_ws_btn.style.backgroundColor = "grey";
+            open_ws_btn.style.pointerEvents = "none";
+            open_ws_btn.textContent = "Button disabled";
+
+            // change text status
+            socketStatus.textContent = "Connecting..."
+            // define ws server location
+            let url = "ws://127.0.0.1:8080"
+            // open ws server
+            let socket = new WebSocket(url);
+            console.log("SOCKET CONNECTING STATUS IS: " + socket.readyState);
+
+            // OPEN event
+            socket.onopen = (openEvent) => {
+                socketStatus.innerHTML = `Connected to: ${openEvent.currentTarget.url}`;
+                socketStatus.className = "open";
+                form.className = "show";
+            }
+
+            // RECEIVE event
+            socket.onmessage = (message) => {
+                let msg = message.data
+                table.innerHTML += '<li><span>Received:</span>' + msg + '</li>';
+            }
+
+            // CLOSE event
+            socket.onclose = (closeEvent) => {
+                socketStatus.className = "closed";
+
+                switch (closeEvent.code) {
+                    case 1006:
+                        socketStatus.innerHTML = "No go my friend."
+                        table.innerHTML += '<li class="received, closed"><span>ERROR:</span>' + 'Something is wrong with your connection.' + '</li>';
+                        break;
+                    case 1001:
+                        socketStatus.innerHTML = `Disconnected: ${closeEvent.reason}`;
+                        table.innerHTML = '';
+                        break;
+                    default:
+                        socketStatus.innerHTML = "You disconnected from WebSockets."
+                        table.innerHTML += '<li class="received, closed"><span>CLOSED:</span>' + 'YOU CLOSED THE CONNECTION.' + '</li>';
+                }
+
+                // form removal
+                form.classList.remove('show');
+
+                open_ws_btn.disabled = false;
+                open_ws_btn.style.backgroundColor = "";
+                open_ws_btn.style.pointerEvents = "";
+                open_ws_btn.textContent = "Open WS";
+            }
+
+            // ERROR event
+            socket.onerror = (error) => {
+                console.log(error);
+
+                socketStatus.innerHTML = "Error."
+                socketStatus.className = "closed";
+            }
+
+            // Send method
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+
+                if (socket.readyState === 1) {
+                    let user_text = message.value;
+                    socket.send(user_text);
+                    // update table
+                    table.innerHTML += '<li class="sent"><span>SENT:</span>' + user_text + '</li>';
+                    message.value = "";
+                }
+            });
+
+            // Close method
+            close_ws_btn.addEventListener('click', () => {
+                socket.close(1000, "I don't like you!");
+                console.log("SOCKET CONNECTING STATUS IS: " + socket.readyState);
+
+                message.removeAttribute("required");
+                form.className = '';
+
+                open_ws_btn.disabled = false;
+                open_ws_btn.style.backgroundColor = "";
+                open_ws_btn.style.pointerEvents = "";
+                open_ws_btn.textContent = "Open WS";
+            })
+        });
+    </script>
+</body>
+
+</html>
